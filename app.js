@@ -284,9 +284,129 @@ function renderSummary(rows){
 }
 
 function parseCSVLine(line){const r=[];let cur="",quoted=false;for(let i=0;i<line.length;i++){const ch=line[i];if(ch==='"')quoted=!quoted;else if(ch===","&&!quoted){r.push(cur.trim());cur=""}else cur+=ch}r.push(cur.trim());return r}
-function importCSV(event){
-  const file=event.target.files[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{const lines=reader.result.split(/\r?\n/).filter(Boolean);if(!lines.length)return;const header=lines.shift().split(",").map(x=>x.trim().toLowerCase());let added=0;lines.forEach(line=>{const values=parseCSVLine(line),obj={};header.forEach((h,i)=>obj[h]=values[i]||"");const roll=obj.rollno||obj.roll||"",name=obj.name||"";if(roll&&name&&!db.students.some(s=>String(s.rollNo)===String(roll))){db.students.push({id:makeId("STU"),rollNo:roll,name,className:obj.class||"",division:obj.division||"",email:obj.email||"",qrId:"STU-"+crypto.randomUUID()});added++}});save();renderStudents();renderStudentReportSelect();alert(`${added} students imported successfully.`)};reader.readAsText(file)
+
+function importCSV(event) {
+  const file = event.target.files?.[0];
+  if (!file) return;
+
+  if (!file.name.toLowerCase().endsWith(".csv")) {
+    alert("Please select a CSV file.");
+    event.target.value = "";
+    return;
+  }
+
+  const reader = new FileReader();
+
+  reader.onload = function (e) {
+    try {
+      const workbook = XLSX.read(e.target.result, {
+        type: "array",
+        raw: false
+      });
+
+      const sheet = workbook.Sheets[workbook.SheetNames[0]];
+
+      const rows = XLSX.utils.sheet_to_json(sheet, {
+        header: 1,
+        defval: "",
+        raw: false
+      });
+
+      if (rows.length < 2) {
+        throw new Error("CSV file is empty or has no student records.");
+      }
+
+      const headers = rows[0].map(h =>
+        String(h).replace(/^\uFEFF/, "").trim().toLowerCase()
+      );
+
+      const rollIndex = headers.findIndex(h =>
+        ["rollno", "roll", "roll no", "roll number"].includes(h)
+      );
+
+      const nameIndex = headers.findIndex(h =>
+        ["name", "student name", "fullname", "full name"].includes(h)
+      );
+
+      const classIndex = headers.findIndex(h =>
+        ["class", "standard"].includes(h)
+      );
+
+      const divisionIndex = headers.findIndex(h =>
+        ["division", "section"].includes(h)
+      );
+
+      const emailIndex = headers.findIndex(h => h === "email");
+
+      if (rollIndex === -1 || nameIndex === -1) {
+        throw new Error(
+          "Required columns missing. Please include rollNo and name."
+        );
+      }
+
+      let added = 0;
+      let skipped = 0;
+
+      rows.slice(1).forEach(row => {
+        const roll = String(row[rollIndex] ?? "").trim();
+        const name = String(row[nameIndex] ?? "").trim();
+
+        if (!roll || !name) {
+          skipped++;
+          return;
+        }
+
+        const duplicate = db.students.some(
+          s => String(s.rollNo).trim().toLowerCase() === roll.toLowerCase()
+        );
+
+        if (duplicate) {
+          skipped++;
+          return;
+        }
+
+        db.students.push({
+          id: makeId("STU"),
+          rollNo: roll,
+          name: name,
+          className: classIndex >= 0
+            ? String(row[classIndex] ?? "").trim() : "",
+          division: divisionIndex >= 0
+            ? String(row[divisionIndex] ?? "").trim() : "",
+          email: emailIndex >= 0
+            ? String(row[emailIndex] ?? "").trim() : "",
+          qrId: "STU-" + crypto.randomUUID()
+        });
+
+        added++;
+      });
+
+      save();
+      renderStudents();
+      renderStudentReportSelect();
+
+      alert(
+        "Import completed!\n\n" +
+        "Students imported: " + added +
+        "\nRows skipped: " + skipped
+      );
+
+    } catch (error) {
+      console.error("CSV Import Error:", error);
+      alert("CSV Import Failed:\n" + error.message);
+    }
+
+    event.target.value = "";
+  };
+
+  reader.onerror = function () {
+    alert("Unable to read the CSV file. Please try again.");
+    event.target.value = "";
+  };
+
+  reader.readAsArrayBuffer(file);
 }
+
 function downloadCSVTemplate(){const csv="rollNo,name,class,division,email\n1,Rahul Patil,10,A,rahul@example.com\n2,Priya Shah,10,A,priya@example.com";const a=document.createElement("a");a.href="data:text/csv;charset=utf-8,"+encodeURIComponent(csv);a.download="students_template.csv";a.click()}
 
 function exportExcel(){
