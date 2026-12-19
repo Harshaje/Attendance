@@ -289,11 +289,13 @@ function importCSV(event) {
   const file = event.target.files?.[0];
   if (!file) return;
 
-  if (!file.name.toLowerCase().endsWith(".csv")) {
-    alert("Please select a CSV file.");
-    event.target.value = "";
-    return;
-  }
+ const extension = file.name.split(".").pop().toLowerCase();
+
+if (!["csv", "xlsx", "xls"].includes(extension)) {
+  alert("Please select an Excel (.xlsx, .xls) or CSV file.");
+  event.target.value = "";
+  return;
+}
 
   const reader = new FileReader();
 
