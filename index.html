@@ -65,7 +65,15 @@
     </div>
     <div class="actions">
       <button class="primary" onclick="addStudent()">Add Student</button>
-      <label class="fileBtn">Import CSV<input type="file" id="csv" accept=".csv" onchange="importCSV(event)"></label>
+    <label class="fileBtn">
+  Import Excel / CSV
+  <input
+    type="file"
+    id="csv"
+    accept=".xlsx,.xls,.csv"
+    onchange="importCSV(event)"
+  >
+</label>
       <button onclick="downloadCSVTemplate()">CSV Template</button>
     </div>
     <p id="msg"></p>
